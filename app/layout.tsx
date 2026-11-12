@@ -1,33 +1,29 @@
-import type { Metadata } from 'next'
-import { Newsreader, Hanken_Grotesk } from 'next/font/google'
+import type { Metadata, Viewport } from 'next'
+import '@fontsource-variable/newsreader'
+import '@fontsource-variable/newsreader/wght-italic.css'
+import '@fontsource-variable/hanken-grotesk'
 import './globals.css'
-import { ReduxProvider } from '@/store/provider'
-
-const newsreader = Newsreader({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  style: ['normal', 'italic'],
-  variable: '--font-newsreader',
-  display: 'swap',
-})
-
-const hankenGrotesk = Hanken_Grotesk({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-hanken',
-  display: 'swap',
-})
+import { AppProviders } from '@/store/provider'
 
 export const metadata: Metadata = {
-  title: 'Rizq — Mindful Money',
-  description: 'Track income, savings & zakat — calmly, monthly.',
+  title: 'Rizq | Mindful Money',
+  description: 'Track income, savings & zakat, calmly, monthly.',
+  icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, title: 'Rizq', statusBarStyle: 'default' },
+}
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: '#3C5A45',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${newsreader.variable} ${hankenGrotesk.variable}`}>
+    <html lang="en">
       <body>
-        <ReduxProvider>{children}</ReduxProvider>
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   )

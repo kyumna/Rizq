@@ -1,7 +1,10 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  /* config options here */
-};
+  // Fully static site: deployable on Netlify / any static host. All data comes from the API at runtime.
+  output: 'export',
+  trailingSlash: true,
+  images: { unoptimized: true },
+}
 
-export default nextConfig;
+export default nextConfig

@@ -1,86 +1,80 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { actions } from '@/store/appSlice'
-import { AppShell } from '@/components/AppShell'
-import { StatusBar } from '@/components/StatusBar'
+import { api, auth, wakeServer } from '@/lib/api'
+import { useSession } from '@/lib/session'
+import { AuthFrame } from '@/components/AppFrame'
+import { Field, FormError, PrimaryButton, SecondaryButton } from '@/components/Form'
+import { Logo } from '@/components/Splash'
+import { C, SERIF } from '@/lib/ui'
 
 export default function LoginPage() {
-  const dispatch = useAppDispatch()
-  const router   = useRouter()
-  const user     = useAppSelector(s => s.app.user)
-  const onboarded = useAppSelector(s => s.app.onboarded)
-  const [showPass, setShowPass] = useState(false)
+  const router = useRouter()
+  const { start } = useSession()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [show, setShow] = useState(false)
+  const [busy, setBusy] = useState<null | 'login' | 'demo'>(null)
+  const [slow, setSlow] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  function handleSignIn() {
-    dispatch(actions.signIn())
-    router.push(onboarded ? '/dashboard' : '/setup')
+  useEffect(() => {
+    if (auth.get()) { router.replace('/dashboard'); return }
+    wakeServer()
+  }, [router])
+
+  async function run(kind: 'login' | 'demo') {
+    setError(null)
+    setBusy(kind)
+    setSlow(false)
+    const timer = setTimeout(() => setSlow(true), 4000)
+    try {
+      const res = kind === 'demo' ? await api.demo() : await api.login({ email: email.trim(), password })
+      start(res)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong')
+      setBusy(null)
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   return (
-    <AppShell>
-      <div className="scrollbar-hide" style={{ height:'100%', overflow:'auto', padding:'0 30px', display:'flex', flexDirection:'column', flex:1 }}>
-        <StatusBar />
+    <AuthFrame>
+      <div className="scrollbar-hide rz-screen rz-auth" style={{ height: '100%', overflow: 'auto', padding: '0 30px', display: 'flex', flexDirection: 'column' }}>
+        <div className="rz-statusbar" />
+        <form onSubmit={e => { e.preventDefault(); if (!busy) run('login') }} style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '24px 0' }}>
+          <div style={{ marginBottom: 26 }}><Logo size={60} /></div>
+          <h1 style={{ fontFamily: SERIF, fontWeight: 400, fontSize: 42, lineHeight: 1, letterSpacing: '-.01em', marginBottom: 10 }}>Rizq</h1>
+          <p style={{ fontSize: 15, color: C.muted, marginBottom: 30, lineHeight: 1.5 }}>
+            Mindful money, every month.<br />Savings &amp; zakat in one calm place.
+          </p>
 
-        <div style={{ flex:1, display:'flex', flexDirection:'column', justifyContent:'center', paddingBottom:24 }}>
-          {/* Logo */}
-          <div style={{ width:60, height:60, borderRadius:18, background:'#3C5A45', display:'flex', alignItems:'center', justifyContent:'center', marginBottom:28 }}>
-            <div style={{ width:22, height:22, border:'2.5px solid #E8EEE7', borderRadius:'50%', borderTopColor:'transparent', transform:'rotate(45deg)' }} />
-          </div>
-
-          <div style={{ fontFamily:"'Newsreader', serif", fontSize:42, lineHeight:1, letterSpacing:'-.01em', marginBottom:10 }}>Rizq</div>
-          <div style={{ fontSize:15, color:'#6B7065', marginBottom:34, lineHeight:1.5 }}>
-            Mindful money, every month —<br />savings &amp; zakat in one calm place.
-          </div>
-
-          {/* Email */}
-          <label style={{ fontSize:12, letterSpacing:'0.06em', textTransform:'uppercase', color:'#6B7065', fontWeight:600 }}>Email</label>
-          <input
-            type="email"
-            value={user.email}
-            onChange={e => dispatch(actions.updateSignup({ email: e.target.value }))}
-            style={{ width:'100%', background:'#fff', border:'1px solid #E7E2D7', borderRadius:14, padding:'15px 16px', margin:'7px 0 18px', fontSize:15, color:'#21261F', outline:'none' }}
-          />
-
-          {/* Password */}
-          <label style={{ fontSize:12, letterSpacing:'0.06em', textTransform:'uppercase', color:'#6B7065', fontWeight:600 }}>Password</label>
-          <div style={{ position:'relative', margin:'7px 0 10px' }}>
-            <input
-              type={showPass ? 'text' : 'password'}
-              defaultValue="password"
-              style={{ width:'100%', background:'#fff', border:'1px solid #E7E2D7', borderRadius:14, padding:'15px 52px 15px 16px', fontSize:15, color:'#21261F', outline:'none' }}
-            />
-            <button onClick={() => setShowPass(p => !p)}
-              style={{ position:'absolute', right:16, top:'50%', transform:'translateY(-50%)', color:'#3C5A45', fontSize:13, fontWeight:600, background:'none', border:'none', cursor:'pointer' }}>
-              {showPass ? 'Hide' : 'Show'}
+          <FormError message={error} />
+          <Field label="Email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@email.com" required />
+          <div style={{ position: 'relative' }}>
+            <Field label="Password" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required style={{ paddingRight: 56 }} />
+            <button type="button" onClick={() => setShow(s => !s)} style={{ position: 'absolute', right: 16, top: 34, color: C.sage, fontSize: 13, fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer' }}>
+              {show ? 'Hide' : 'Show'}
             </button>
           </div>
 
-          <div style={{ textAlign:'right', fontSize:13, color:'#6B7065', marginBottom:24, cursor:'pointer' }}>Forgot password?</div>
+          <PrimaryButton type="submit" disabled={!!busy} style={{ marginTop: 6 }}>{busy === 'login' ? 'Signing in…' : 'Sign in'}</PrimaryButton>
 
-          <button onClick={handleSignIn}
-            style={{ background:'#3C5A45', color:'#F4F1EA', textAlign:'center', padding:17, borderRadius:16, fontSize:16, fontWeight:600, cursor:'pointer', border:'none', width:'100%' }}>
-            Sign in
-          </button>
-
-          <div style={{ display:'flex', alignItems:'center', gap:12, margin:'22px 0', color:'#A7A597', fontSize:12 }}>
-            <div style={{ flex:1, height:1, background:'#E7E2D7' }} />
-            or
-            <div style={{ flex:1, height:1, background:'#E7E2D7' }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0', color: '#A7A597', fontSize: 12 }}>
+            <div style={{ flex: 1, height: 1, background: C.line }} />or<div style={{ flex: 1, height: 1, background: C.line }} />
           </div>
 
-          <button onClick={handleSignIn}
-            style={{ background:'#fff', border:'1px solid #E7E2D7', color:'#21261F', textAlign:'center', padding:16, borderRadius:16, fontSize:15, fontWeight:600, cursor:'pointer', width:'100%' }}>
-            Continue with Google
-          </button>
-        </div>
+          <SecondaryButton type="button" disabled={!!busy} onClick={() => run('demo')}>
+            {busy === 'demo' ? 'Setting up your demo…' : 'Try the demo, no sign up'}
+          </SecondaryButton>
+          {slow && <p style={{ fontSize: 12.5, color: C.muted, textAlign: 'center', marginTop: 12, lineHeight: 1.5 }}>The server was asleep and is waking up. This can take up to a minute the first time.</p>}
+        </form>
 
-        <div onClick={() => router.push('/signup')}
-          style={{ textAlign:'center', fontSize:14, color:'#6B7065', paddingBottom:24, cursor:'pointer' }}>
-          New here? <span style={{ color:'#3C5A45', fontWeight:600 }}>Create account</span>
-        </div>
+        <button onClick={() => router.push('/signup')} style={{ textAlign: 'center', fontSize: 14, color: C.muted, paddingBottom: 24, cursor: 'pointer', background: 'none', border: 'none' }}>
+          New here? <span style={{ color: C.sage, fontWeight: 600 }}>Create account</span>
+        </button>
       </div>
-    </AppShell>
+    </AuthFrame>
   )
 }

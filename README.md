@@ -1,74 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Rizq (frontend)
 
-## Getting Started
+Mindful money: log income and expenses, watch your savings grow, and let Rizq work out your zakat (nisab, one lunar year, 2.5%) automatically.
 
-First, run the development server:
+Next.js 16 (static export), React 19, Redux Toolkit (UI state), TanStack Query (server data), Tailwind 4. It talks to the [rizq-backend](../rizq-backend) API.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Features
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Email sign up and sign in, plus a one-click **demo account** with sample data
+- Fast keypad entry for expenses and income, with category, note and date
+- Dashboard with monthly totals, six-month trend and recent entries
+- Savings view and monthly reports with category breakdown, entry list and **PDF download**
+- **Zakat tracking**: live gold or silver nisab, zakat year progress, due alerts, mark as paid
+- Daily reminder, monthly report and zakat **push notifications** (installable as an app)
+- Responsive: phone layout with bottom navigation, desktop layout with sidebar
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Run it locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-
-
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
-
-## Getting Started
-
-First, run the development server:
+You need Node 20+ and the backend running (see its README).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local     # on Windows PowerShell: copy .env.example .env.local
+npm run dev                    # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`.env.local` must contain `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`.
+In the backend `.env`, `BACKEND_CORS_ORIGINS` must include `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Command | What it does |
+|---|---|
+| `npm run dev` | development server with hot reload |
+| `npm run build` | builds the static site into `out/` |
+| `npm run lint` | checks the code |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Project layout
 
-## Learn More
+```
+app/            one folder per screen (login, signup, setup, dashboard, entry, savings, zakat, reports, settings)
+components/     AppFrame (route guard + layout), Sidebar, BottomNav, ActionSheet, forms, toast
+lib/api.ts      typed API client (token handling, error envelope, PDF download)
+lib/queries.ts  TanStack Query hooks (dashboard, month, zakat, ...)
+lib/push.ts     push subscription helpers
+store/          Redux slice for UI state (entry draft, sheet, toast)
+public/sw.js    service worker that shows push notifications
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Deploying
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See [DEPLOY.md](./DEPLOY.md) for the free setup (Supabase + Render + Netlify), including keys, environment variables and a checklist.

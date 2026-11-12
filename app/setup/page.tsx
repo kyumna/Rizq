@@ -1,101 +1,100 @@
 'use client'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { actions } from '@/store/appSlice'
-import { AppShell } from '@/components/AppShell'
-import { StatusBar } from '@/components/StatusBar'
+import { auth } from '@/lib/api'
+import { useMe, useUpdateMe } from '@/lib/queries'
+import { AuthFrame } from '@/components/AppFrame'
+import { FormError, MoneyInput, PrimaryButton } from '@/components/Form'
+import { Splash } from '@/components/Splash'
+import { browserTimezone, C, SERIF, todayISO } from '@/lib/ui'
 
-function RsInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
-  return (
-    <div style={{ position:'relative' }}>
-      <span style={{ position:'absolute', left:16, top:15, color:'#9A988C', fontSize:15, pointerEvents:'none' }}>Rs</span>
-      <input
-        inputMode="numeric"
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        placeholder={placeholder}
-        style={{ width:'100%', background:'#fff', border:'1px solid #E7E2D7', borderRadius:14, padding:'14px 16px 14px 44px', fontSize:16, fontWeight:600, outline:'none' }}
-      />
-    </div>
-  )
-}
+const toNum = (s: string) => (s ? parseInt(s, 10) : 0)
 
 export default function SetupPage() {
-  const dispatch = useAppDispatch()
-  const router   = useRouter()
-  const setup    = useAppSelector(s => s.app.setup)
+  const router = useRouter()
+  const me = useMe()
+  const update = useUpdateMe()
+  const [savings, setSavings] = useState('')
+  const [income, setIncome] = useState('')
+  const [assets, setAssets] = useState('')
+  const [lastPaid, setLastPaid] = useState('')
+  const [standard, setStandard] = useState<'gold' | 'silver'>('gold')
+  const [error, setError] = useState<string | null>(null)
 
-  function handleFinish() {
-    dispatch(actions.finishSetup())
-    router.push('/dashboard')
+  useEffect(() => {
+    if (!auth.get()) router.replace('/login')
+  }, [router])
+  useEffect(() => {
+    if (me.data?.onboarding_complete) router.replace('/dashboard')
+  }, [me.data, router])
+
+  if (!me.data) return <Splash />
+
+  async function finish(skip: boolean) {
+    setError(null)
+    try {
+      await update.mutateAsync({
+        onboarding_complete: true,
+        timezone: browserTimezone() ?? undefined,
+        ...(skip ? {} : {
+          initial_savings: toNum(savings),
+          monthly_income: toNum(income),
+          zakatable_assets: toNum(assets),
+          nisab_standard: standard,
+          ...(lastPaid ? { last_zakat_paid_date: lastPaid } : {}),
+        }),
+      })
+      router.replace('/dashboard')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save. Please try again.')
+    }
   }
 
+  const label = me.data.currency === 'PKR' ? 'Rs' : me.data.currency
   return (
-    <AppShell>
-      <div className="scrollbar-hide" style={{ height:'100%', overflow:'auto', padding:'0 26px 30px', flex:1 }}>
-        <StatusBar />
+    <AuthFrame>
+      <div className="scrollbar-hide rz-screen rz-auth" style={{ height: '100%', overflow: 'auto', padding: '0 26px 30px' }}>
+        <div className="rz-statusbar" />
+        <div style={{ paddingTop: 26 }}>
+          <div style={{ fontSize: 12, letterSpacing: '0.14em', textTransform: 'uppercase', color: C.gold, fontWeight: 600, marginBottom: 8 }}>One-time setup</div>
+          <h1 style={{ fontFamily: SERIF, fontWeight: 400, fontSize: 30, lineHeight: 1.15, letterSpacing: '-.01em', marginBottom: 8 }}>Let&apos;s start from<br />where you are.</h1>
+          <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.5, marginBottom: 26 }}>
+            We&apos;ll add each month&apos;s savings on top of this and use it to work out your zakat automatically.
+          </p>
 
-        <div style={{ paddingTop:18 }}>
-          <div style={{ fontSize:12, letterSpacing:'0.14em', textTransform:'uppercase', color:'#A98A45', fontWeight:600, marginBottom:8 }}>
-            One-time setup
-          </div>
-          <div style={{ fontFamily:"'Newsreader', serif", fontSize:30, lineHeight:1.15, letterSpacing:'-.01em', marginBottom:8 }}>
-            Let's start from<br />where you are.
-          </div>
-          <div style={{ fontSize:14, color:'#6B7065', lineHeight:1.5, marginBottom:26 }}>
-            We'll add each month's savings on top of this, and use it to calculate your zakat automatically.
-          </div>
+          <FormError message={error} />
+          <MoneyInput label="Current total savings" value={savings} onChange={setSavings} currency={label} />
+          <MoneyInput label="Typical monthly income" value={income} onChange={setIncome} currency={label} />
 
-          <label style={{ fontSize:13, fontWeight:600 }}>Current total savings</label>
-          <div style={{ margin:'8px 0 18px' }}>
-            <RsInput value={setup.savings} onChange={v => dispatch(actions.updateSetup({ savings: v }))} />
-          </div>
+          <div style={{ background: '#F1ECDD', border: '1px solid #E7DEC6', borderRadius: 18, padding: 18, marginBottom: 18 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: '#8A7B52', letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: 14 }}>Zakat details</div>
 
-          <label style={{ fontSize:13, fontWeight:600 }}>Typical monthly income</label>
-          <div style={{ margin:'8px 0 18px' }}>
-            <RsInput value={setup.income} onChange={v => dispatch(actions.updateSetup({ income: v }))} />
-          </div>
+            <label htmlFor="lastpaid" style={{ fontSize: 13, fontWeight: 600 }}>Last zakat paid on <span style={{ color: '#9A988C', fontWeight: 400 }}>(optional)</span></label>
+            <input id="lastpaid" type="date" max={todayISO()} value={lastPaid} onChange={e => setLastPaid(e.target.value)}
+              style={{ width: '100%', background: '#fff', border: '1px solid #E7DEC6', borderRadius: 12, padding: '13px 14px', margin: '8px 0 16px', fontSize: 15, outline: 'none', color: C.ink, display: 'block' }} />
 
-          {/* Zakat section */}
-          <div style={{ background:'#F1ECDD', border:'1px solid #E7DEC6', borderRadius:18, padding:18, marginBottom:18 }}>
-            <div style={{ fontSize:13, fontWeight:600, color:'#8A7B52', letterSpacing:'0.04em', textTransform:'uppercase', marginBottom:14 }}>
-              Zakat details
+            <MoneyInput label="Gold / other zakatable assets" value={assets} onChange={setAssets} currency={label} optional tint="#E7DEC6" />
+
+            <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Nisab based on</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {(['gold', 'silver'] as const).map(s => (
+                <button key={s} type="button" onClick={() => setStandard(s)} aria-pressed={standard === s}
+                  style={{ flex: 1, padding: '12px 0', borderRadius: 12, fontSize: 14, fontWeight: 600, cursor: 'pointer', textTransform: 'capitalize', background: standard === s ? C.sage : '#fff', color: standard === s ? '#fff' : C.muted, border: `1px solid ${standard === s ? C.sage : '#E7DEC6'}` }}>
+                  {s}
+                </button>
+              ))}
             </div>
-
-            <label style={{ fontSize:13, fontWeight:600 }}>Last zakat paid on</label>
-            <input
-              type="date"
-              value={setup.lastZakat}
-              onChange={e => dispatch(actions.updateSetup({ lastZakat: e.target.value }))}
-              style={{ width:'100%', background:'#fff', border:'1px solid #E7DEC6', borderRadius:12, padding:'13px 14px', margin:'8px 0 16px', fontSize:15, outline:'none', color:'#21261F', display:'block' }}
-            />
-
-            <label style={{ fontSize:13, fontWeight:600 }}>
-              Gold / other zakatable assets <span style={{ color:'#9A988C', fontWeight:400 }}>(optional)</span>
-            </label>
-            <div style={{ marginTop:8 }}>
-              <div style={{ position:'relative' }}>
-                <span style={{ position:'absolute', left:14, top:14, color:'#9A988C', fontSize:15, pointerEvents:'none' }}>Rs</span>
-                <input
-                  inputMode="numeric"
-                  value={setup.gold}
-                  onChange={e => dispatch(actions.updateSetup({ gold: e.target.value }))}
-                  style={{ width:'100%', background:'#fff', border:'1px solid #E7DEC6', borderRadius:12, padding:'13px 14px 13px 42px', fontSize:15, outline:'none' }}
-                />
-              </div>
-            </div>
+            <p style={{ fontSize: 12, color: '#8A7B52', marginTop: 10, lineHeight: 1.45 }}>
+              Silver gives a lower threshold, so more people owe zakat. Gold is the more common modern choice. Ask your scholar if unsure.
+            </p>
           </div>
 
-          <button onClick={handleFinish}
-            style={{ background:'#3C5A45', color:'#F4F1EA', textAlign:'center', padding:17, borderRadius:16, fontSize:16, fontWeight:600, cursor:'pointer', border:'none', width:'100%' }}>
-            Finish setup
-          </button>
-          <button onClick={handleFinish}
-            style={{ textAlign:'center', fontSize:14, color:'#6B7065', paddingTop:16, cursor:'pointer', background:'none', border:'none', width:'100%' }}>
+          <PrimaryButton onClick={() => finish(false)} disabled={update.isPending}>{update.isPending ? 'Saving…' : 'Finish setup'}</PrimaryButton>
+          <button onClick={() => finish(true)} disabled={update.isPending} style={{ textAlign: 'center', fontSize: 14, color: C.muted, paddingTop: 16, cursor: 'pointer', background: 'none', border: 'none', width: '100%' }}>
             Skip for now
           </button>
         </div>
       </div>
-    </AppShell>
+    </AuthFrame>
   )
 }
