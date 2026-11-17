@@ -47,4 +47,4 @@ public/sw.js    service worker that shows push notifications
 
 ## Deploying
 
-See [DEPLOY.md](./DEPLOY.md) for the free setup (Supabase + Render + Netlify), including keys, environment variables and a checklist.
+See [DEPLOY.md](./DEPLOY.md) for the free setup (Supabase + Vercel + Netlify), including keys, environment variables and a checklist.
